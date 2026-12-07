@@ -14,7 +14,7 @@
 <title>Wetter &amp; Regenradar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <style>
 /* VOICE: wie rmit-online.de: klar, selbstbewusst, dunkel
    IDEA: eine Wetterkarte im Abendprogramm, das Radar leuchtet auf dunkler Karte
@@ -119,7 +119,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer
     <span class="tsw"><span id="ts">Lade Radar …</span><span id="kind" class="kind"></span></span>
    </div>
    <div class="legend" id="lgR">0,1 <i></i> 150 mm/h</div>
-   <div class="legend" id="lgM" hidden><span class="lm">mm/h</span><span class="mseg"><b style="background:#c0c0c0">0,1</b><b style="background:#ffffa8">2</b><b style="background:#e6ff00;color:#222">5</b><b style="background:#8fd630">10</b><b style="background:#30c850">20</b><b style="background:#00d2d2">25</b><b style="background:#0096e1">30</b><b style="background:#0000ff;color:#fff">40</b><b style="background:#9632c8;color:#fff">60</b><b style="background:#ff0000;color:#fff">100</b></span></div>
+   <div class="legend" id="lgM" hidden><span class="lm">mm/h</span><span class="mseg"><b style="background:#c0c0c0">0,1</b><b style="background:#fefec0">2</b><b style="background:#fefe5b">5</b><b style="background:#cff200">10</b><b style="background:#a0d625">15</b><b style="background:#36c969">20</b><b style="background:#00d7d7">25</b><b style="background:#00a6dd">30</b><b style="background:#0000fe;color:#fff">40</b><b style="background:#9730c2;color:#fff">60</b><b style="background:#d926c7;color:#fff">80</b><b style="background:#fe0000;color:#fff">100</b></span></div>
    <p class="rnote">Das Radar zeigt Niederschlag jeder Art (Regen, Schneeregen, Schnee) in mm/h, die Art selbst kann es nicht unterscheiden. Bis 2 Stunden: Radar-Hochrechnung des DWD. Danach: Wettermodell ICON-EU (Niederschlag pro Stunde), gröber und weniger genau.</p>
   </section>
  </div>
@@ -138,7 +138,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer
  </footer>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
 {
 const BS = 'https://api.brightsky.dev';
@@ -174,12 +174,17 @@ const ICONS = {
 };
 const COND = {dry:'Trocken', fog:'Nebel', rain:'Regen', sleet:'Schneeregen', snow:'Schnee', hail:'Hagel', thunderstorm:'Gewitter'};
 const ICONTXT = {'clear-day':'Sonnig','clear-night':'Klar','partly-cloudy-day':'Teils bewölkt','partly-cloudy-night':'Teils bewölkt','cloudy':'Bewölkt','fog':'Nebel','wind':'Windig','rain':'Regen','sleet':'Schneeregen','snow':'Schnee','hail':'Hagel','thunderstorm':'Gewitter'};
+const WET = ['thunderstorm','hail','snow','sleet','rain'];
+/* Vorhersage: Bright Sky zeigt Regen/Schnee im icon erst ab 0,5 mm pro Stunde, sonst "cloudy".
+   Leichter Niederschlag (ab 0,1 mm bei mindestens 40 % Wahrscheinlichkeit) bekommt hier das passende Symbol. */
+const hourIcon = w => WET.includes(w.condition) && (w.precipitation || 0) >= 0.1 && (w.precipitation_probability == null || w.precipitation_probability >= 40) ? w.condition : w.icon;
 const svg = k => `<svg viewBox="0 0 48 48" role="img" aria-label="${esc(ICONTXT[k] || 'Wetter')}">${ICONS[k] || ICONS.cloudy}</svg>`;
 const dir = d => d == null ? '' : ['N','NO','O','SO','S','SW','W','NW'][Math.round(d / 45) % 8];
+const when = t => { const d = new Date(t); return (dayKey(d) === dayKey(new Date()) ? 'heute' : df.format(d)) + ', ' + tf.format(d); };
 const mm = v => v == null ? '–' : v.toFixed(1).replace('.', ',');
 
 /* ---------- Ort ---------- */
-let place = {name:'Berlin', lat:52.52, lon:13.405};
+let place = {name:'Rosenheim', lat:47.8571, lon:12.1181};
 try { const s = JSON.parse(localStorage.getItem('wetter-ort')); if (s && isFinite(s.lat) && isFinite(s.lon)) place = s; } catch (e) {}
 
 async function getJSON(u, opt) {
@@ -200,10 +205,10 @@ async function loadCurrent() {
   ]);
   if (my !== curReq) return;
   const w = c.weather || {}, st = (c.sources || []).find(s => s.id === w.source_id) || (c.sources || [])[0] || {};
-  const alerts = (a.alerts || []).map(x => `<div class="alert"><b>${esc(x.headline_de || x.event_de)}</b>${esc(x.description_de || '')}<div class="sub">${x.expires ? 'bis ' + esc(df.format(new Date(x.expires)) + ', ' + tf.format(new Date(x.expires))) + ' Uhr' : 'bis auf Weiteres'}</div></div>`).join('');
+  const alerts = (a.alerts || []).map(x => `<div class="alert"><b>${esc(x.headline_de || x.event_de)}</b>${esc(x.description_de || '')}<div class="sub">${x.onset && Date.parse(x.onset) > Date.now() ? 'ab ' + esc(when(x.onset)) + ' Uhr ' : ''}${x.expires ? 'bis ' + esc(when(x.expires)) + ' Uhr' : 'bis auf Weiteres'}</div></div>`).join('');
   const rain = w.precipitation_60 ?? w.precipitation_30 ?? w.precipitation_10;
   // Bright Sky liefert z. B. condition "sleet" mit icon "cloudy": die gemessene Niederschlagsart hat Vorrang
-  const ic = ['thunderstorm','hail','snow','sleet','rain'].includes(w.condition) ? w.condition : w.icon;
+  const ic = WET.includes(w.condition) ? w.condition : w.icon;
   el.innerHTML = `
    <p class="place">${esc(p.name)}</p>
    <div class="sub">Station ${esc(st.station_name || '–')}${w.timestamp ? ' · ' + esc(tf.format(new Date(w.timestamp))) + ' Uhr' : ''}</div>
@@ -227,16 +232,18 @@ async function loadCurrent() {
 /* ---------- Vorhersage ---------- */
 let fcReq = 0;
 async function loadForecast() {
- const my = ++fcReq, now = new Date(), start = new Date(now.getTime() - 36e5), end = new Date(now.getTime() + 8 * 864e5);
+ const my = ++fcReq, now = new Date(), end = new Date(now.getTime() + 8 * 864e5);
+ // ab Mitternacht Ortszeit laden, damit "Heute" Tiefst- und Höchstwert des ganzen Tages zeigt
+ const start = new Date(Math.floor(now.getTime() / 36e5) * 36e5 - hourOf(now) * 36e5);
  try {
   const d = await getJSON(`${BS}/weather?${qs()}&date=${start.toISOString()}&last_date=${end.toISOString()}`);
   if (my !== fcReq) return;
   const ws = d.weather || [];
-  const next = ws.filter(w => new Date(w.timestamp).getTime() > now.getTime() - 36e5).slice(0, 24);
+  const next = ws.filter(w => new Date(w.timestamp).getTime() > now.getTime()).slice(0, 24);
   $('hours').innerHTML = next.map(w => {
    const t = new Date(w.timestamp);
    const p = w.precipitation_probability != null ? r0(w.precipitation_probability) + ' %' : (w.precipitation ? mm(w.precipitation) + ' mm' : '&nbsp;');
-   return `<div class="h">${String(hourOf(t)).padStart(2, '0')} Uhr${svg(w.icon)}<b>${r0(w.temperature)}°</b><div class="p">${p}</div></div>`;
+   return `<div class="h">${String(hourOf(t)).padStart(2, '0')} Uhr${svg(hourIcon(w))}<b>${r0(w.temperature)}°</b><div class="p">${p}</div></div>`;
   }).join('') || '<p class="msg">Keine Stundendaten.</p>';
 
   const days = {}, today = dayKey(now);
@@ -245,17 +252,18 @@ async function loadForecast() {
    if (k < today) continue;
    const o = days[k] ||= {t, k, min:Infinity, max:-Infinity, rain:0, pp:0, icons:{}};
    if (w.temperature != null) { o.min = Math.min(o.min, w.temperature); o.max = Math.max(o.max, w.temperature); }
-   o.rain += w.precipitation || 0;
+   // Niederschlag gilt für die Stunde VOR dem Zeitstempel: der Wert um 00:00 gehört noch zum Vortag
+   const rk = dayKey(new Date(t.getTime() - 6e4));
+   if (days[rk]) days[rk].rain += w.precipitation || 0;
    o.pp = Math.max(o.pp, w.precipitation_probability || 0);
    const h = hourOf(t);
-   if (h >= 8 && h <= 20 && w.icon) { const ic = w.icon.replace('-night', '-day'); o.icons[ic] = (o.icons[ic] || 0) + 1; }
+   if (h >= 8 && h <= 20 && w.icon) { const ic = hourIcon(w).replace('-night', '-day'); o.icons[ic] = (o.icons[ic] || 0) + 1; }
   }
   const list = Object.values(days).filter(o => isFinite(o.min)).slice(0, 7);
   if (!list.length) { $('days').innerHTML = '<li class="msg">Keine Vorhersage verfügbar.</li>'; return; }
   const lo = Math.min(...list.map(o => o.min)), hi = Math.max(...list.map(o => o.max)), span = Math.max(1, hi - lo);
-  const wet = ['thunderstorm','hail','snow','sleet','rain'];
   $('days').innerHTML = list.map(o => {
-   const ic = wet.find(k => o.icons[k] >= 2) || Object.entries(o.icons).sort((a, b) => b[1] - a[1])[0]?.[0] || 'cloudy';
+   const ic = WET.find(k => o.icons[k] >= 2) || Object.entries(o.icons).sort((a, b) => b[1] - a[1])[0]?.[0] || 'cloudy';
    return `<li><div class="d">${o.k === today ? 'Heute' : esc(df.format(o.t))}${o.rain >= 0.1 ? `<div class="dp">${mm(o.rain)} mm${o.pp ? ' · ' + r0(o.pp) + ' %' : ''}</div>` : ''}</div>${svg(ic)}
     <div class="bar"><i style="left:${(o.min - lo) / span * 100}%;right:${(hi - o.max) / span * 100}%"></i></div>
     <div class="rng"><span>${r0(o.min)}°</span> / ${r0(o.max)}°</div></li>`;
@@ -301,7 +309,7 @@ let rangeH = 2;
 try { const v = +localStorage.getItem('wetter-radar-vorschau'); if (PLAN[v]) rangeH = v; } catch (e) {}
 const H = 36e5, M = 6e4;
 async function capsTimes(layer) {
- const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+ const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); // DWD braucht hierfür oft 10-15 s
  try {
   const r = await fetch(`https://maps.dwd.de/geoserver/dwd/${layer}/wms?service=WMS&version=1.3.0&request=GetCapabilities`, {signal:ac.signal, cache:'no-store'});
   if (!r.ok) return null;
@@ -324,8 +332,12 @@ async function radarTimes() {
  const pastAll = radar.filter(x => x <= now);
  const anchor = caps && caps.ref && caps.ref <= now ? caps.ref : (pastAll[pastAll.length - 1] ?? now);
  const past = every(radar.filter(x => x <= anchor && x >= anchor - 30 * M), plan.past, anchor).map(t => ({t, kind:'radar', ref:t}));
- const nowEnd = Math.min(anchor + 2 * H, now + rangeH * H);
- const fut = every(radar.filter(x => x > anchor && x <= nowEnd), plan.now, anchor).map(t => ({t, kind:'nowcast', ref:anchor}));
+ // Die Zeitliste reicht bis Lauf + 120 Min., abrufbar ist aber nur bis + 115 Min. (danach Fehlermeldung statt Bild)
+ const nowEnd = Math.min(anchor + 2 * H - 5 * M, now + rangeH * H);
+ const avail = radar.filter(x => x > anchor && x <= nowEnd);
+ const futT = every(avail, plan.now, anchor), lastT = avail[avail.length - 1];
+ if (lastT != null && lastT !== futT[futT.length - 1]) futT.push(lastT); // letztes verfügbares Prognosebild immer zeigen
+ const fut = futT.map(t => ({t, kind:'nowcast', ref:anchor}));
  let model = [];
  if (plan.model) {
   const end = now + rangeH * H, startM = (fut.length ? fut[fut.length - 1].t : anchor) + 30 * M;
@@ -383,16 +395,18 @@ function loadImg(url, tries = 2) {
   im.src = url;
  });
 }
-let radarAgain = false, gen = 0;
+let gen = 0;
+// alle Radarbilder von der Karte nehmen, die nicht zum aktuellen Durchlauf gehören
+const purge = () => { const rm = []; map.eachLayer(l => { if (l instanceof L.ImageOverlay && !frames.some(f => f.layer === l)) rm.push(l); }); rm.forEach(l => map.removeLayer(l)); };
 async function initRadar(force) {
- if (radarBusy) { if (force) radarAgain = true; return; }
+ // Neuer Vorschau-Zeitraum (force) bricht einen noch laufenden Ladevorgang ab, statt auf ihn zu warten
+ if (radarBusy && !force) return;
  radarBusy = true;
  const my = ++gen;
  try {
   const t = await radarTimes();
   const wasPlaying = timer !== null || !frames.length;
   play(false);
-  const old = frames, oldShown = shown;
   frames = t.list.map(f => ({...f, url:frameUrl(f), layer:null})); nowIdx = t.nowIdx; idx = nowIdx;
   $('sl').max = frames.length - 1; $('sl').value = idx;
   label(frames[idx], true);
@@ -407,11 +421,7 @@ async function initRadar(force) {
     f.layer = L.imageOverlay(f.url, MBOUNDS, {opacity:0, zIndex:5, attribution:f.kind === 'model' ? 'ICON-EU © DWD' : 'Radar © DWD'}).addTo(map);
     done++;
     if (i === idx) {
-     if (first) { // erstes passendes neues Bild da: jetzt erst die alten Ebenen entfernen
-      first = false; shown = null;
-      old.forEach(o => o.layer && map.removeLayer(o.layer));
-      if (oldShown && map.hasLayer(oldShown)) map.removeLayer(oldShown);
-     }
+     if (first) { first = false; shown = null; purge(); } // erstes passendes neues Bild da: jetzt erst die alten Ebenen entfernen
      show(i);
     }
     if (done === 2 && wasPlaying && !timer && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(true);
@@ -419,9 +429,9 @@ async function initRadar(force) {
   };
   lastRadar = Date.now();
   await Promise.all([worker(), worker(), worker()]);
-  if (my === gen && first) { old.forEach(o => o.layer && map.removeLayer(o.layer)); if (oldShown && map.hasLayer(oldShown)) map.removeLayer(oldShown); shown = null; }
+  if (my === gen && first) { shown = null; purge(); }
   if (my === gen && !done) $('kind').textContent = 'Radar konnte nicht geladen werden';
- } finally { radarBusy = false; if (radarAgain) { radarAgain = false; initRadar(); } }
+ } finally { if (my === gen) radarBusy = false; }
 }
 $('play').onclick = () => play(!timer);
 const markRange = () => document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === rangeH));
