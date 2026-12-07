@@ -1,10 +1,9 @@
 // Service Worker: App-Hülle offline verfügbar, Wetterdaten immer frisch aus dem Netz.
-const CACHE = 'wetter-v3';
+const CACHE = 'wetter-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+  './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
