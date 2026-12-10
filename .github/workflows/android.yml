@@ -32,15 +32,26 @@ jobs:
           grep -n permission $F
       - run: npx capacitor-assets generate --android
       - run: npx cap sync android
-      - name: Feste Signatur verwenden (damit Updates über die alte App installiert werden können)
-        run: mkdir -p ~/.android && cp signing/app.keystore ~/.android/debug.keystore
-      - name: APK bauen
+      # Feste Signatur aus signing/app.keystore, damit neue Versionen über die installierte App installiert werden können.
+      # (Früher: Kopie nach ~/.android/debug.keystore. Das griff auf dem Runner nicht, jede APK bekam einen neuen Zufallsschlüssel.)
+      - name: APK bauen (feste Signatur)
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          ./gradlew assembleDebug \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/signing/app.keystore" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
+      - name: Signatur prüfen
+        run: |
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          SOLL=$(keytool -list -v -keystore signing/app.keystore -storepass android -alias androiddebugkey | grep -i "SHA256:" | head -1 | sed 's/.*SHA256: *//; s/://g' | tr 'A-F' 'a-f')
+          IST=$("$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256 digest" | head -1 | sed 's/.*: *//')
+          echo "Soll: $SOLL"; echo "Ist:  $IST"
+          test -n "$SOLL" && test "$SOLL" = "$IST"
       - name: Release veröffentlichen
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Wetter.apk
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs Wetter.apk | head -3 || true
           gh release delete app-latest -y --cleanup-tag || true
           gh release create app-latest Wetter.apk --title "Wetter App" --notes "Zum Installieren auf dem Android-Handy die Datei Wetter.apk herunterladen und öffnen."
