@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["capacitor.config.json", "package.json", "assets/**", "signing/**", ".github/workflows/android.yml"]
+    # index.html kommt bei jedem Start frisch von GitHub; neue Dateien in web/ (Bibliotheken, Symbole) müssen in die App gepackt werden
+    paths: ["capacitor.config.json", "app-shell/**", "web/**", "!web/index.html", "!web/sw.js", "package.json", "assets/**", "signing/**", ".github/workflows/android.yml"]
 permissions:
   contents: write
 jobs:
@@ -15,11 +16,13 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - name: Seiten-Adresse eintragen
+      - name: Oberfläche in die App packen (damit sie ohne Internet startet)
         run: |
-          OWNER="${GITHUB_REPOSITORY_OWNER,,}"; REPO="${GITHUB_REPOSITORY#*/}"
-          sed -i "s#https://OWNER.github.io/REPO/#https://$OWNER.github.io/$REPO/#" capacitor.config.json
-          cat capacitor.config.json
+          rm -rf www && cp -r web www
+          rm -f www/sw.js
+          mv www/index.html www/app.html
+          cp app-shell/index.html www/index.html
+          ls -R www | head -40
       - run: npm install
       - run: npx cap add android
       - name: Standort-Berechtigung eintragen

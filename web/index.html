@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="app-id" content="wetter-app-v1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0a0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -55,7 +56,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ff5a60;outline-offse
 .alert b{display:block}
 .radar{padding:0;overflow:hidden;display:flex;flex-direction:column}
 .rhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
-.rhead h2{margin:0}.rhead span{font-size:13px;color:var(--mute)}
+.rhead h2{margin:0}.rhead span{font-size:13px;color:var(--mute)}.rhead span.stale{color:#ffe08a;margin:0}
 #map{flex:1;min-height:420px;background:#1b181c}
 .leaflet-container{font:13px Roboto,sans-serif}
 .basemap{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.95) saturate(.35)}
@@ -91,6 +92,9 @@ h2{font-size:18px;font-weight:700;margin:26px 0 10px}
 .rng{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;font-weight:700}.rng span{color:var(--mute);font-weight:400}
 .dp{font-size:12px;color:var(--rain);white-space:nowrap;font-weight:400}
 .msg{color:var(--mute);padding:14px 0}
+.fcst{font-size:13px;font-weight:500;color:#ffe08a;margin-left:6px}
+.offbar{max-width:620px;margin:-8px auto 16px;background:#2a2410;border:1px solid #6b5514;color:#f6dc8c;border-radius:10px;padding:9px 14px;font-size:14px;text-align:center}
+.stale{display:inline-block;margin-top:4px;background:rgba(0,0,0,.35);border-radius:6px;padding:2px 8px;font-size:13px;color:#ffe08a}
 footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer a{color:#ff6b70}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#map{min-height:360px}}
 @media(max-width:480px){.logo{font-size:34px}.days li{grid-template-columns:4.8em 34px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.bar{display:none}#loc span{display:none}}
@@ -105,10 +109,12 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer
   <ul id="sugg" role="listbox"></ul>
  </form>
 
+ <div class="offbar" id="offbar" role="status" hidden></div>
+
  <div class="grid">
   <section class="card hero" id="cur"><p class="msg">Lade Wetterdaten …</p></section>
   <section class="card radar">
-   <div class="rhead"><h2>Regenradar</h2><span>Deutscher Wetterdienst</span></div>
+   <div class="rhead"><h2>Regenradar</h2><span id="rsrc">Deutscher Wetterdienst</span></div>
    <div id="map"></div>
    <div class="range" id="range" role="group" aria-label="Vorschau">
     <span class="rl">Vorschau</span><button type="button" data-h="2">2 Std.</button><button type="button" data-h="6">6 Std.</button><button type="button" data-h="12">12 Std.</button><button type="button" data-h="24">24 Std.</button><button type="button" data-h="48">2 Tage</button>
@@ -124,7 +130,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer
   </section>
  </div>
 
- <h2>Nächste 24 Stunden</h2>
+ <h2>Nächste 24 Stunden <span class="fcst" id="fcStand"></span></h2>
  <div class="hours" id="hours"></div>
 
  <h2>7-Tage-Vorhersage</h2>
@@ -188,9 +194,31 @@ let place = {name:'Rosenheim', lat:47.8571, lon:12.1181};
 try { const s = JSON.parse(localStorage.getItem('wetter-ort')); if (s && isFinite(s.lat) && isFinite(s.lon)) place = s; } catch (e) {}
 
 async function getJSON(u, opt) {
- const r = await fetch(u, opt);
- if (!r.ok) throw new Error(r.status + ' ' + u);
- return r.json();
+ // Zeitlimit, damit ein schlechtes Netz nicht ewig "Lade …" zeigt und auf den gespeicherten Stand zurückgefallen wird
+ const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000);
+ try {
+  const r = await fetch(u, {...opt, signal:ac.signal});
+  if (!r.ok) throw new Error(r.status + ' ' + u);
+  return await r.json();
+ } finally { clearTimeout(to); }
+}
+
+/* ---------- Offline: letzter Stand ---------- */
+// Jede erfolgreich geladene Antwort wird gespeichert; ohne Internet zeigt die App diesen Stand mit Zeitangabe.
+const store = {
+ get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+ set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('Speichern fehlgeschlagen', k, e); } }
+};
+const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-3 && Math.abs(a.lon - b.lon) < 1e-3;
+const stand = t => 'Stand: ' + when(t) + ' Uhr';
+const offState = {cur:null, fc:null, radar:null}; // Zeitpunkt des angezeigten gespeicherten Stands je Bereich
+function offBar() {
+ const ts = Object.values(offState).filter(Boolean);
+ const el = $('offbar');
+ if (!ts.length && navigator.onLine !== false) { el.hidden = true; return; }
+ el.hidden = false;
+ el.textContent = (navigator.onLine === false ? 'Keine Internetverbindung. ' : 'Daten gerade nicht erreichbar. ')
+  + (ts.length ? 'Angezeigt wird der zuletzt geladene Stand (' + when(Math.min(...ts)) + ' Uhr).' : 'Noch kein gespeicherter Stand vorhanden.');
 }
 const qs = () => `lat=${place.lat}&lon=${place.lon}&tz=Europe/Berlin`;
 
@@ -204,14 +232,33 @@ async function loadCurrent() {
    getJSON(`${BS}/alerts?${qs()}`).catch(() => ({alerts:[]}))
   ]);
   if (my !== curReq) return;
+  store.set('wetter-stand-aktuell', {place:p, saved:Date.now(), c, a});
+  offState.cur = null; offBar();
+  renderCurrent(p, c, a);
+ } catch (e) {
+  if (my !== curReq) return;
+  console.error(e);
+  const s = store.get('wetter-stand-aktuell');
+  if (s && samePlace(s.place, p) && s.c) {
+   offState.cur = s.saved; offBar();
+   renderCurrent(p, s.c, s.a || {alerts:[]}, s.saved);
+  } else {
+   offState.cur = null; offBar();
+   el.innerHTML = `<p class="place">${esc(p.name)}</p><p class="msg" style="color:#f1d6d7">Aktuelle Daten konnten nicht geladen werden. Bitte später erneut versuchen.</p>`;
+  }
+ }
+}
+function renderCurrent(p, c, a, saved) {
+  const el = $('cur');
   const w = c.weather || {}, st = (c.sources || []).find(s => s.id === w.source_id) || (c.sources || [])[0] || {};
-  const alerts = (a.alerts || []).map(x => `<div class="alert"><b>${esc(x.headline_de || x.event_de)}</b>${esc(x.description_de || '')}<div class="sub">${x.onset && Date.parse(x.onset) > Date.now() ? 'ab ' + esc(when(x.onset)) + ' Uhr ' : ''}${x.expires ? 'bis ' + esc(when(x.expires)) + ' Uhr' : 'bis auf Weiteres'}</div></div>`).join('');
+  // abgelaufene Warnungen aus dem gespeicherten Stand nicht mehr zeigen
+  const alerts = (a.alerts || []).filter(x => !x.expires || Date.parse(x.expires) > Date.now()).map(x => `<div class="alert"><b>${esc(x.headline_de || x.event_de)}</b>${esc(x.description_de || '')}<div class="sub">${x.onset && Date.parse(x.onset) > Date.now() ? 'ab ' + esc(when(x.onset)) + ' Uhr ' : ''}${x.expires ? 'bis ' + esc(when(x.expires)) + ' Uhr' : 'bis auf Weiteres'}</div></div>`).join('');
   const rain = w.precipitation_60 ?? w.precipitation_30 ?? w.precipitation_10;
   // Bright Sky liefert z. B. condition "sleet" mit icon "cloudy": die gemessene Niederschlagsart hat Vorrang
   const ic = WET.includes(w.condition) ? w.condition : w.icon;
   el.innerHTML = `
    <p class="place">${esc(p.name)}</p>
-   <div class="sub">Station ${esc(st.station_name || '–')}${w.timestamp ? ' · ' + esc(tf.format(new Date(w.timestamp))) + ' Uhr' : ''}</div>
+   <div class="sub">Station ${esc(st.station_name || '–')}${w.timestamp ? ' · ' + esc(tf.format(new Date(w.timestamp))) + ' Uhr' : ''}</div>${saved ? `<div class="stale">Offline · ${esc(stand(w.timestamp || saved))}</div>` : ''}
    <div class="now">${svg(ic)}<div class="temp">${r0(w.temperature)}°</div></div>
    <div class="cond">${esc(ICONTXT[ic] || COND[w.condition] || '')}</div>
    <div class="facts">
@@ -222,29 +269,43 @@ async function loadCurrent() {
     <div><span>Niederschlag (1 h)</span><b>${mm(rain)} mm</b></div>
     <div><span>Bewölkung</span><b>${r0(w.cloud_cover)} %</b></div>
    </div>${alerts}`;
- } catch (e) {
-  if (my !== curReq) return;
-  el.innerHTML = `<p class="place">${esc(p.name)}</p><p class="msg" style="color:#f1d6d7">Aktuelle Daten konnten nicht geladen werden. Bitte später erneut versuchen.</p>`;
-  console.error(e);
- }
 }
 
 /* ---------- Vorhersage ---------- */
 let fcReq = 0;
 async function loadForecast() {
- const my = ++fcReq, now = new Date(), end = new Date(now.getTime() + 8 * 864e5);
+ const my = ++fcReq, p = place, now = new Date(), end = new Date(now.getTime() + 8 * 864e5);
  // ab Mitternacht Ortszeit laden, damit "Heute" Tiefst- und Höchstwert des ganzen Tages zeigt
  const start = new Date(Math.floor(now.getTime() / 36e5) * 36e5 - hourOf(now) * 36e5);
  try {
   const d = await getJSON(`${BS}/weather?${qs()}&date=${start.toISOString()}&last_date=${end.toISOString()}`);
   if (my !== fcReq) return;
   const ws = d.weather || [];
+  store.set('wetter-stand-vorhersage', {place:p, saved:Date.now(), weather:ws});
+  offState.fc = null; offBar();
+  renderForecast(ws);
+ } catch (e) {
+  if (my !== fcReq) return;
+  console.error(e);
+  const s = store.get('wetter-stand-vorhersage');
+  if (s && samePlace(s.place, p) && s.weather && s.weather.length) {
+   offState.fc = s.saved; offBar();
+   renderForecast(s.weather, s.saved);
+  } else {
+   offState.fc = null; offBar();
+   $('hours').innerHTML = $('days').innerHTML = '<p class="msg">Vorhersage konnte nicht geladen werden.</p>';
+  }
+ }
+}
+function renderForecast(ws, saved) {
+  const now = new Date();
   const next = ws.filter(w => new Date(w.timestamp).getTime() > now.getTime()).slice(0, 24);
   $('hours').innerHTML = next.map(w => {
    const t = new Date(w.timestamp);
    const p = w.precipitation_probability != null ? r0(w.precipitation_probability) + ' %' : (w.precipitation ? mm(w.precipitation) + ' mm' : '&nbsp;');
    return `<div class="h">${String(hourOf(t)).padStart(2, '0')} Uhr${svg(hourIcon(w))}<b>${r0(w.temperature)}°</b><div class="p">${p}</div></div>`;
   }).join('') || '<p class="msg">Keine Stundendaten.</p>';
+  $('fcStand').textContent = saved ? 'Offline · ' + stand(saved) : '';
 
   const days = {}, today = dayKey(now);
   for (const w of ws) {
@@ -268,16 +329,46 @@ async function loadForecast() {
     <div class="bar"><i style="left:${(o.min - lo) / span * 100}%;right:${(hi - o.max) / span * 100}%"></i></div>
     <div class="rng"><span>${r0(o.min)}°</span> / ${r0(o.max)}°</div></li>`;
   }).join('');
- } catch (e) {
-  if (my !== fcReq) return;
-  $('hours').innerHTML = $('days').innerHTML = '<p class="msg">Vorhersage konnte nicht geladen werden.</p>';
-  console.error(e);
- }
 }
 
 /* ---------- Regenradar (DWD WMS) ---------- */
 const map = L.map('map', {zoomControl:true, attributionControl:true, minZoom:5, maxZoom:11}).setView([place.lat, place.lon], 8);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:11, className:'basemap', attribution:'© OpenStreetMap'}).addTo(map);
+/* Kartenkacheln: aus dem Netz laden und zusätzlich auf dem Gerät speichern, damit die Karte auch offline erscheint */
+const hasCache = 'caches' in window;
+const openCache = name => hasCache ? caches.open(name).catch(() => null) : Promise.resolve(null);
+async function fetchStored(url, cacheName, ms) {
+ const c = await openCache(cacheName);
+ try {
+  if (navigator.onLine === false) throw new Error('offline');
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  let r;
+  try { r = await fetch(url, {signal:ac.signal}); } finally { clearTimeout(to); }
+  if (!r.ok) throw new Error(r.status + ' ' + url);
+  const b = await r.blob();
+  if (c) c.put(url, new Response(b, {headers:{'Content-Type':b.type || 'image/png'}})).catch(() => {});
+  return b;
+ } catch (e) {
+  const m = c && await c.match(url);
+  if (m) return m.blob();
+  throw e;
+ }
+}
+const CachedTiles = L.TileLayer.extend({
+ createTile(coords, done) {
+  const img = document.createElement('img');
+  img.alt = ''; img.setAttribute('role', 'presentation');
+  fetchStored(this.getTileUrl(coords), 'wetter-karte', 15000).then(b => {
+   const u = URL.createObjectURL(b);
+   img.onload = () => { URL.revokeObjectURL(u); done(null, img); };
+   img.onerror = () => { URL.revokeObjectURL(u); done(new Error('Kachel defekt'), img); };
+   img.src = u;
+  }, e => done(e, img));
+  return img;
+ }
+});
+new CachedTiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:11, className:'basemap', attribution:'© OpenStreetMap'}).addTo(map);
+// Kachel-Speicher begrenzen (älteste zuerst löschen)
+openCache('wetter-karte').then(async c => { if (!c) return; const k = await c.keys(); for (const r of k.slice(0, Math.max(0, k.length - 2500))) await c.delete(r); }).catch(() => {});
 const marker = L.circleMarker([place.lat, place.lon], {radius:7, color:'#fff', weight:2, fillColor:'#e31e26', fillOpacity:1}).addTo(map);
 let frames = [], idx = 0, timer = null, nowIdx = 0, radarBusy = false, lastRadar = 0;
 
@@ -364,7 +455,7 @@ const opac = f => f.kind === 'model' ? 0.7 : 0.85;
 function label(f, loading) {
  const d = new Date(f.t);
  $('ts').textContent = (dayKey(d) !== dayKey(new Date()) ? df.format(d) + ' ' : '') + tf.format(d) + ' Uhr';
- $('kind').textContent = KIND[f.kind] + (loading ? ' · lädt …' : '');
+ $('kind').textContent = KIND[f.kind] + (f.saved ? ' · gespeichert' : '') + (loading ? ' · lädt …' : '');
  $('kind').className = 'kind k-' + f.kind;
  $('lgR').hidden = f.kind === 'model'; $('lgM').hidden = f.kind !== 'model';
 }
@@ -387,23 +478,55 @@ function play(on) {
  }, 700);
  $('play').textContent = timer ? 'Pause' : 'Abspielen';
 }
-function loadImg(url, tries = 2) {
- return new Promise((ok, fail) => {
-  const im = new Image();
-  im.onload = () => ok(url);
-  im.onerror = () => tries > 1 ? setTimeout(() => loadImg(url, tries - 1).then(ok, fail), 1500) : fail(new Error('Bild nicht geladen'));
-  im.src = url;
- });
+// Radarbild laden und auf dem Gerät speichern (für die Anzeige ohne Internet); liefert eine lokale Bild-Adresse
+async function loadImg(url, tries = 2) {
+ for (let k = 1; ; k++) {
+  try { return URL.createObjectURL(await fetchStored(url, 'wetter-radar', 45000)); }
+  catch (e) { if (k >= tries || navigator.onLine === false) throw e; await new Promise(r => setTimeout(r, 1500)); }
+ }
+}
+const freeImg = l => { if (l._url && l._url.startsWith('blob:')) URL.revokeObjectURL(l._url); };
+function radarSource(saved) {
+ $('rsrc').textContent = saved ? 'Offline · ' + stand(saved) : 'Deutscher Wetterdienst';
+ $('rsrc').className = saved ? 'stale' : '';
+ offState.radar = saved || null; offBar();
+}
+// Zuletzt geladene Radarbilder aus dem Gerätespeicher zeigen
+async function showSavedRadar(my) {
+ const s = store.get('wetter-stand-radar'), c = await openCache('wetter-radar');
+ if (!s || !c || !(s.frames || []).length) { $('kind').textContent = 'Radar ohne Internet nicht verfügbar'; return false; }
+ const list = [];
+ for (const f of s.frames) {
+  const m = await c.match(f.url);
+  if (m) list.push({...f, saved:true, src:URL.createObjectURL(await m.blob())});
+ }
+ if (my !== gen) { list.forEach(f => URL.revokeObjectURL(f.src)); return true; }
+ if (!list.length) { $('kind').textContent = 'Radar ohne Internet nicht verfügbar'; return false; }
+ play(false);
+ frames = list.map(f => ({...f, layer:L.imageOverlay(f.src, MBOUNDS, {opacity:0, zIndex:5, attribution:f.kind === 'model' ? 'ICON-EU © DWD' : 'Radar © DWD'}).addTo(map)}));
+ nowIdx = Math.max(0, frames.map(f => f.kind).lastIndexOf('radar')); shown = null; purge();
+ $('sl').max = frames.length - 1;
+ show(nowIdx);
+ radarSource(s.saved);
+ if (frames.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(true);
+ return true;
 }
 let gen = 0;
+// Geladene Bilder dieses Durchlaufs als Stand für die Anzeige ohne Internet merken
+function saveRadar() {
+ const keep = frames.filter(f => f.layer && !f.saved).map(({t, kind, ref, url}) => ({t, kind, ref, url}));
+ if (keep.length) store.set('wetter-stand-radar', {saved:Date.now(), frames:keep});
+ return keep;
+}
 // alle Radarbilder von der Karte nehmen, die nicht zum aktuellen Durchlauf gehören
-const purge = () => { const rm = []; map.eachLayer(l => { if (l instanceof L.ImageOverlay && !frames.some(f => f.layer === l)) rm.push(l); }); rm.forEach(l => map.removeLayer(l)); };
+const purge = () => { const rm = []; map.eachLayer(l => { if (l instanceof L.ImageOverlay && !frames.some(f => f.layer === l)) rm.push(l); }); rm.forEach(l => { map.removeLayer(l); freeImg(l); }); };
 async function initRadar(force) {
  // Neuer Vorschau-Zeitraum (force) bricht einen noch laufenden Ladevorgang ab, statt auf ihn zu warten
  if (radarBusy && !force) return;
  radarBusy = true;
  const my = ++gen;
  try {
+  if (navigator.onLine === false) { await showSavedRadar(my); return; }
   const t = await radarTimes();
   const wasPlaying = timer !== null || !frames.length;
   play(false);
@@ -416,12 +539,14 @@ async function initRadar(force) {
   const worker = async () => {
    while (order.length && my === gen) {
     const i = order.shift(), f = frames[i];
-    try { await loadImg(f.url); } catch (e) { console.warn(e.message, f.url); continue; }
-    if (my !== gen) return;
-    f.layer = L.imageOverlay(f.url, MBOUNDS, {opacity:0, zIndex:5, attribution:f.kind === 'model' ? 'ICON-EU © DWD' : 'Radar © DWD'}).addTo(map);
+    let src;
+    try { src = await loadImg(f.url); } catch (e) { console.warn(e.message, f.url); continue; }
+    if (my !== gen) { URL.revokeObjectURL(src); return; }
+    f.layer = L.imageOverlay(src, MBOUNDS, {opacity:0, zIndex:5, attribution:f.kind === 'model' ? 'ICON-EU © DWD' : 'Radar © DWD'}).addTo(map);
     done++;
+    saveRadar(); // nach jedem Bild merken, falls die App vor dem Ende geschlossen wird
     if (i === idx) {
-     if (first) { first = false; shown = null; purge(); } // erstes passendes neues Bild da: jetzt erst die alten Ebenen entfernen
+     if (first) { first = false; shown = null; purge(); radarSource(null); } // erstes passendes neues Bild da: jetzt erst die alten Ebenen entfernen
      show(i);
     }
     if (done === 2 && wasPlaying && !timer && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(true);
@@ -429,8 +554,14 @@ async function initRadar(force) {
   };
   lastRadar = Date.now();
   await Promise.all([worker(), worker(), worker()]);
-  if (my === gen && first) { shown = null; purge(); }
-  if (my === gen && !done) $('kind').textContent = 'Radar konnte nicht geladen werden';
+  if (my !== gen) return;
+  if (done) {
+   if (first) { shown = null; purge(); radarSource(null); }
+   // ältere gespeicherte Bilder löschen
+   const keep = saveRadar();
+   const c = await openCache('wetter-radar');
+   if (c && my === gen) { const urls = new Set(keep.map(f => f.url)); for (const r of await c.keys()) if (!urls.has(r.url)) await c.delete(r); }
+  } else if (!(await showSavedRadar(my)) && my === gen) $('kind').textContent = 'Radar konnte nicht geladen werden';
  } finally { if (my === gen) radarBusy = false; }
 }
 $('play').onclick = () => play(!timer);
@@ -553,7 +684,12 @@ setInterval(() => { if (!document.hidden) { loadCurrent(); initRadar(); } }, 10 
 document.addEventListener('visibilitychange', () => {
  if (!document.hidden && Date.now() - lastRadar > 3 * 6e4) { loadCurrent(); loadForecast(); initRadar(); }
 });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(console.warn);
+window.addEventListener('online', () => { offBar(); loadCurrent(); loadForecast(); initRadar(true); });
+window.addEventListener('offline', offBar);
+offBar();
+// In der Android-App liegt die Oberfläche schon im App-Paket, dort braucht es keinen Service Worker
+const inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+if (!inApp && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(console.warn);
 }
 </script>
 </body>
