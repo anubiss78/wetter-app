@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a0b">
+<title>Wetter</title>
+<style>html,body{margin:0;height:100%;background:#0c0a0b}</style>
+</head>
+<body>
+<script>
+/* Startet die Wetter-App auch ohne Internet:
+   1. Neueste Oberfläche von GitHub holen (höchstens 2,5 Sekunden warten).
+   2. Sonst die zuletzt geladene Oberfläche aus dem Handy-Speicher nehmen.
+   3. Sonst die in der App mitgelieferte Oberfläche (app.html).
+   Die zuletzt geladenen Wetterdaten und Radarbilder speichert die Oberfläche selbst. */
+(function(){
+  var RAW="https://raw.githubusercontent.com/anubiss78/wetter-app/main/web/index.html";
+  var KEY="wetter-ui-html", WAIT=2500, done=false, timer;
+  function ok(h){return typeof h==="string"&&h.length>5000&&/^\s*<!DOCTYPE html>/i.test(h)&&h.indexOf("wetter-app-v1")>0}
+  function show(h){if(done)return;done=true;clearTimeout(timer);document.open();document.write(h);document.close()}
+  function bundled(){var x=new XMLHttpRequest();x.open("GET","app.html",true);x.onload=function(){show(x.responseText)};x.onerror=function(){document.body.style.color="#fff";document.body.textContent="Die App konnte nicht geladen werden. Bitte neu öffnen."};x.send()}
+  function fallback(){if(done)return;var c=null;try{c=localStorage.getItem(KEY)}catch(e){}if(ok(c))show(c);else bundled()}
+  if(navigator.onLine===false){fallback();return}
+  timer=setTimeout(fallback,WAIT);
+  try{
+    fetch(RAW+"?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){
+      if(!ok(h))throw 0;
+      try{localStorage.setItem(KEY,h)}catch(e){}
+      show(h);
+    }).catch(fallback);
+  }catch(e){fallback()}
+})();
+</script>
+</body>
+</html>

@@ -1,11 +1,10 @@
 {
   "appId": "de.rmitonline.wetter",
   "appName": "Wetter",
-  "webDir": "web",
+  "webDir": "www",
   "server": {
-    "url": "https://OWNER.github.io/REPO/",
-    "androidScheme": "https",
-    "cleartext": false
+    "hostname": "anubiss78.github.io",
+    "androidScheme": "https"
   },
   "android": {
     "backgroundColor": "#0c0a0b"
