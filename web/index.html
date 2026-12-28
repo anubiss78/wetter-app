@@ -62,11 +62,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #ff5a60;outline-offse
 .basemap{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.95) saturate(.35)}
 .leaflet-control-attribution{background:rgba(12,10,11,.75)!important;color:#aaa!important}.leaflet-control-attribution a{color:#ddd!important}
 .leaflet-bar a{background:var(--card)!important;color:#fff!important;border-color:var(--line)!important}
-.range{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 0}
+.range{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px}
 .range button{min-height:36px;padding:0 12px;font-size:14px;border-color:var(--line);background:var(--card)}
 .range button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line)}
-.ctl input[type=range]{flex:1 1 160px;padding:0;border:0;background:none;accent-color:var(--acc);min-height:30px}
+.slw{flex:1 1 180px}.scale{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:var(--mute);line-height:1.3}.sct{flex:0 0 100%;position:relative;height:6px;margin:-4px 8px 2px;flex-basis:calc(100% - 16px)}.sct i{position:absolute;top:0;width:2px;height:6px;background:#fff}
+.ctl input[type=range]{display:block;width:100%;margin:0;padding:0;border:0;background:none;accent-color:var(--acc);min-height:30px}
 .tsw{display:flex;flex-direction:column;line-height:1.25;min-width:9.5em}
 #ts{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kind{font-size:13px;color:var(--mute);white-space:nowrap}.kind.k-nowcast{color:#ff8a8e}.kind.k-model{color:#f5b041}
@@ -97,7 +98,7 @@ h2{font-size:18px;font-weight:700;margin:26px 0 10px}
 .stale{display:inline-block;margin-top:4px;background:rgba(0,0,0,.35);border-radius:6px;padding:2px 8px;font-size:13px;color:#ffe08a}
 footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer a{color:#ff6b70}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#map{min-height:360px}}
-@media(max-width:480px){.logo{font-size:34px}.days li{grid-template-columns:4.8em 34px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.bar{display:none}#loc span{display:none}}
+@media(max-width:480px){.logo{font-size:34px}.range{flex-wrap:nowrap;gap:5px}.range .rl{display:none}.range button{flex:1 1 auto;padding:0 4px;font-size:13px}.days .d{white-space:nowrap}.days li{grid-template-columns:6.2em 34px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.bar{display:none}#loc span{display:none}}
 </style>
 </head>
 <body>
@@ -120,13 +121,13 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer
     <span class="rl">Vorschau</span><button type="button" data-h="2">2 Std.</button><button type="button" data-h="6">6 Std.</button><button type="button" data-h="12">12 Std.</button><button type="button" data-h="24">24 Std.</button><button type="button" data-h="48">2 Tage</button>
    </div>
    <div class="ctl">
-    <button id="play" class="pri" aria-label="Animation starten oder anhalten">Pause</button>
-    <input type="range" id="sl" min="0" max="0" value="0" aria-label="Zeitpunkt">
+    <button id="play" class="pri">Pause</button>
+    <div class="slw"><input type="range" id="sl" min="0" max="0" value="0" aria-label="Zeitpunkt"><div class="scale"><span class="sct"><i id="scNow"></i></span><span>| jetzt</span><span id="scEnd"></span></div></div>
     <span class="tsw"><span id="ts">Lade Radar …</span><span id="kind" class="kind"></span></span>
    </div>
    <div class="legend" id="lgR">0,1 <i></i> 150 mm/h</div>
    <div class="legend" id="lgM" hidden><span class="lm">mm/h</span><span class="mseg"><b style="background:#c0c0c0">0,1</b><b style="background:#fefec0">2</b><b style="background:#fefe5b">5</b><b style="background:#cff200">10</b><b style="background:#a0d625">15</b><b style="background:#36c969">20</b><b style="background:#00d7d7">25</b><b style="background:#00a6dd">30</b><b style="background:#0000fe;color:#fff">40</b><b style="background:#9730c2;color:#fff">60</b><b style="background:#d926c7;color:#fff">80</b><b style="background:#fe0000;color:#fff">100</b></span></div>
-   <p class="rnote">Das Radar zeigt Niederschlag jeder Art (Regen, Schneeregen, Schnee) in mm/h, die Art selbst kann es nicht unterscheiden. Bis 2 Stunden: Radar-Hochrechnung des DWD. Danach: Wettermodell ICON-EU (Niederschlag pro Stunde), gröber und weniger genau.</p>
+   <p class="rnote">Das Radar zeigt Niederschlag jeder Art (Regen, Schneeregen, Schnee) in mm/h, die Art selbst kann es nicht unterscheiden. Bis knapp 2 Stunden: Radar-Hochrechnung des DWD. Danach: Wettermodell ICON-EU (Summe der Stunde vor der angezeigten Uhrzeit), gröber und weniger genau.</p>
   </section>
  </div>
 
@@ -140,7 +141,7 @@ footer{margin-top:28px;font-size:13px;color:var(--mute);text-align:center}footer
   Daten: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst</a>
   (Messwerte, MOSMIX-Vorhersage und Warnungen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>,
   Radar vom <a href="https://maps.dwd.de" target="_blank" rel="noopener">DWD GeoServer</a>).
-  Karte © OpenStreetMap. Ortssuche: Open-Meteo, Zippopotam, Nominatim.
+  Karte © OpenStreetMap. Ortssuche: Open-Meteo, Zippopotam, Nominatim.<br>Version 28.12.2026
  </footer>
 </div>
 
@@ -229,7 +230,7 @@ async function loadCurrent() {
  try {
   const [c, a] = await Promise.all([
    getJSON(`${BS}/current_weather?${qs()}`),
-   getJSON(`${BS}/alerts?${qs()}`).catch(() => ({alerts:[]}))
+   getJSON(`${BS}/alerts?${qs()}`).catch(() => ({alerts:[], failed:true}))
   ]);
   if (my !== curReq) return;
   store.set('wetter-stand-aktuell', {place:p, saved:Date.now(), c, a});
@@ -252,13 +253,13 @@ function renderCurrent(p, c, a, saved) {
   const el = $('cur');
   const w = c.weather || {}, st = (c.sources || []).find(s => s.id === w.source_id) || (c.sources || [])[0] || {};
   // abgelaufene Warnungen aus dem gespeicherten Stand nicht mehr zeigen
-  const alerts = (a.alerts || []).filter(x => !x.expires || Date.parse(x.expires) > Date.now()).map(x => `<div class="alert"><b>${esc(x.headline_de || x.event_de)}</b>${esc(x.description_de || '')}<div class="sub">${x.onset && Date.parse(x.onset) > Date.now() ? 'ab ' + esc(when(x.onset)) + ' Uhr ' : ''}${x.expires ? 'bis ' + esc(when(x.expires)) + ' Uhr' : 'bis auf Weiteres'}</div></div>`).join('');
+  const alerts = (a.alerts || []).filter(x => !x.expires || Date.parse(x.expires) > Date.now()).map(x => `<div class="alert"><b>${esc(x.headline_de || x.event_de)}</b>${esc(x.description_de || '')}<div class="sub">${x.onset && Date.parse(x.onset) > Date.now() ? 'ab ' + esc(when(x.onset)) + ' Uhr ' : ''}${x.expires ? 'bis ' + esc(when(x.expires)) + ' Uhr' : 'bis auf Weiteres'}</div></div>`).join('') + (a.failed ? '<div class="alert">Wetterwarnungen konnten gerade nicht geladen werden.</div>' : '');
   const rain = w.precipitation_60 ?? w.precipitation_30 ?? w.precipitation_10;
   // Bright Sky liefert z. B. condition "sleet" mit icon "cloudy": die gemessene Niederschlagsart hat Vorrang
   const ic = WET.includes(w.condition) ? w.condition : w.icon;
   el.innerHTML = `
    <p class="place">${esc(p.name)}</p>
-   <div class="sub">Station ${esc(st.station_name || '–')}${w.timestamp ? ' · ' + esc(tf.format(new Date(w.timestamp))) + ' Uhr' : ''}</div>${saved ? `<div class="stale">Offline · ${esc(stand(w.timestamp || saved))}</div>` : ''}
+   <div class="sub">Station ${esc((st.station_name || '–').replace(/\s*\([^)]*$/, ''))}${w.timestamp ? ' · ' + esc(tf.format(new Date(w.timestamp))) + ' Uhr' : ''}</div>${saved ? `<div class="stale">Offline · ${esc(stand(w.timestamp || saved))}</div>` : ''}
    <div class="now">${svg(ic)}<div class="temp">${r0(w.temperature)}°</div></div>
    <div class="cond">${esc(ICONTXT[ic] || COND[w.condition] || '')}</div>
    <div class="facts">
@@ -336,20 +337,30 @@ const map = L.map('map', {zoomControl:true, attributionControl:true, minZoom:5, 
 /* Kartenkacheln: aus dem Netz laden und zusätzlich auf dem Gerät speichern, damit die Karte auch offline erscheint */
 const hasCache = 'caches' in window;
 const openCache = name => hasCache ? caches.open(name).catch(() => null) : Promise.resolve(null);
-async function fetchStored(url, cacheName, ms) {
- const c = await openCache(cacheName);
+// Der DWD meldet Fehler als XML mit Status 200: nur echte Bilder annehmen
+async function fetchImage(url, ms) {
+ const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
  try {
-  if (navigator.onLine === false) throw new Error('offline');
-  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
-  let r;
-  try { r = await fetch(url, {signal:ac.signal}); } finally { clearTimeout(to); }
+  const r = await fetch(url, {signal:ac.signal});
   if (!r.ok) throw new Error(r.status + ' ' + url);
   const b = await r.blob();
-  if (c) c.put(url, new Response(b, {headers:{'Content-Type':b.type || 'image/png'}})).catch(() => {});
+  if (!b.type.startsWith('image/')) throw Object.assign(new Error('kein Bild: ' + url), {noImage:true});
+  return b;
+ } finally { clearTimeout(to); }
+}
+// cacheFirst: für Adressen, deren Inhalt sich nie ändert (Radarbild mit festem Lauf)
+async function fetchStored(url, cacheName, ms, cacheFirst) {
+ const c = await openCache(cacheName);
+ const saved = async () => { const m = c && await c.match(url), b = m && await m.blob(); return b && b.type.startsWith('image/') ? b : null; };
+ if (cacheFirst) { const b = await saved(); if (b) return b; }
+ try {
+  if (navigator.onLine === false) throw new Error('offline');
+  const b = await fetchImage(url, ms);
+  if (c) c.put(url, new Response(b, {headers:{'Content-Type':b.type}})).catch(() => {});
   return b;
  } catch (e) {
-  const m = c && await c.match(url);
-  if (m) return m.blob();
+  const b = await saved();
+  if (b) return b;
   throw e;
  }
 }
@@ -387,17 +398,13 @@ function parseTimes(xml) {
  return out.filter(isFinite).sort((a, b) => a - b);
 }
 
-/* Vorschau-Zeitraum in Stunden. Bis +2 Std. Radar-Prognose (Nowcast), danach Modellprognose ICON-EU (1-Std.-Niederschlag) */
+/* Vorschau-Zeitraum in Stunden. Bis knapp +2 Std. Radar-Prognose (Nowcast), danach Modellprognose ICON-EU (1-Std.-Niederschlag).
+   Alle Zeiträume ab 6 Std. nutzen dieselben Bilder und unterscheiden sich nur im Ende. Darum muss beim Umschalten
+   nur nachgeladen werden, was noch fehlt. Der Zeitraum "2 Std." zeigt zusätzlich die 10-Minuten-Schritte. */
 const MODEL = 'dwd:Icon-eu_reg00625_fd_sl_TOTPREC01H';
-const PLAN = {        // Rückblick-Schritt, Nowcast-Schritt, Modell-Schritt (Minuten)
- 2:  {past:5,  now:10},
- 6:  {past:15, now:15, model:60},
- 12: {past:15, now:30, model:60},
- 24: {past:15, now:30, model:60},
- 48: {past:15, now:60, model:120}
-};
+const RANGES = {2:2700, 6:1000, 12:800, 24:550, 48:320}; // Stunden: Abspieldauer (ms) je Stunde Wetter
 let rangeH = 2;
-try { const v = +localStorage.getItem('wetter-radar-vorschau'); if (PLAN[v]) rangeH = v; } catch (e) {}
+try { const v = +localStorage.getItem('wetter-radar-vorschau'); if (RANGES[v]) rangeH = v; } catch (e) {}
 const H = 36e5, M = 6e4;
 async function capsTimes(layer) {
  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); // DWD braucht hierfür oft 10-15 s
@@ -405,176 +412,255 @@ async function capsTimes(layer) {
   const r = await fetch(`https://maps.dwd.de/geoserver/dwd/${layer}/wms?service=WMS&version=1.3.0&request=GetCapabilities`, {signal:ac.signal, cache:'no-store'});
   if (!r.ok) return null;
   const xml = await r.text();
-  // REFERENCE_TIME-Vorgabe = letzter echter Radarlauf; alles danach ist Hochrechnung
-  const ref = Date.parse((xml.match(/name="REFERENCE_TIME"[^>]*default="([^"]+)"/i) || [])[1]);
-  return {times:parseTimes(xml), ref:isFinite(ref) ? ref : null};
+  // REFERENCE_TIME-Vorgabe = letzter Lauf; beim Radar ist alles danach Hochrechnung
+  const m = xml.match(/name="REFERENCE_TIME"[^>]*default="([^"]+)"[^>]*>([^<]*)</i);
+  const ref = m ? Date.parse(m[1]) : NaN;
+  return {times:parseTimes(xml), ref:isFinite(ref) ? ref : null, runs:m ? m[2].split(',').map(s => Date.parse(s.trim())).filter(isFinite) : []};
  } catch (e) { console.warn('Zeitliste nicht geladen:', layer, e); return null; }
  finally { clearTimeout(to); }
 }
-const every = (list, stepMin, anchor) => list.filter(x => Math.round((x - anchor) / M) % stepMin === 0);
-async function radarTimes() {
- const now = Date.now(), plan = PLAN[rangeH];
- const caps = await capsTimes('Niederschlagsradar');
- let radar = caps && caps.times && caps.times.length ? caps.times : null;
- if (!radar) { // Rückfall: 5-Minuten-Raster selbst berechnen
-  const last = Math.floor((now - 10 * M) / 3e5) * 3e5; radar = [];
-  for (let t = last - H; t <= last + 2 * H; t += 3e5) radar.push(t);
- }
- const pastAll = radar.filter(x => x <= now);
- const anchor = caps && caps.ref && caps.ref <= now ? caps.ref : (pastAll[pastAll.length - 1] ?? now);
- const past = every(radar.filter(x => x <= anchor && x >= anchor - 30 * M), plan.past, anchor).map(t => ({t, kind:'radar', ref:t}));
- // Die Zeitliste reicht bis Lauf + 120 Min., abrufbar ist aber nur bis + 115 Min. (danach Fehlermeldung statt Bild)
- const nowEnd = Math.min(anchor + 2 * H - 5 * M, now + rangeH * H);
- const avail = radar.filter(x => x > anchor && x <= nowEnd);
- const futT = every(avail, plan.now, anchor), lastT = avail[avail.length - 1];
- if (lastT != null && lastT !== futT[futT.length - 1]) futT.push(lastT); // letztes verfügbares Prognosebild immer zeigen
- const fut = futT.map(t => ({t, kind:'nowcast', ref:anchor}));
- let model = [];
- if (plan.model) {
-  const end = now + rangeH * H, startM = (fut.length ? fut[fut.length - 1].t : anchor) + 30 * M;
-  const mts = [];
-  for (let t = Math.ceil(now / H) * H; t <= end; t += H) mts.push(t);
-  const first = mts.find(x => x >= startM);
-  model = first == null ? [] : every(mts.filter(x => x >= first && x <= end), plan.model, first).map(t => ({t, kind:'model'}));
- }
- const list = [...past, ...fut, ...model];
- return {list, nowIdx:Math.max(0, past.length - 1)};
-}
 
-/* Jedes Bild ist EIN WMS-Bild für ganz Deutschland statt vieler Kacheln.
-   Vorher: alle Zeitpunkte als Kachel-Ebenen gleichzeitig (über 100 Anfragen à 1-15 s beim DWD),
-   dadurch blieb die Karte oft lange leer und die Animation zeigte leere Bilder. */
+/* Jedes Bild ist EIN WMS-Bild für ganz Deutschland statt vieler Kacheln (der DWD-Server braucht 1-15 s pro Anfrage). */
 const MBOUNDS = L.latLngBounds([45.5, 3.5], [56.5, 17.5]);
 const MB = (() => { const a = L.CRS.EPSG3857.project(MBOUNDS.getSouthWest()), b = L.CRS.EPSG3857.project(MBOUNDS.getNorthEast()); return [a.x, a.y, b.x, b.y].map(v => v.toFixed(0)); })();
 const iso = t => new Date(t).toISOString().replace('.000', '');
-const frameUrl = f => f.kind === 'model'
- ? `${WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${MODEL}&styles=&format=image/png&transparent=true&crs=EPSG:3857&bbox=${MB.join(',')}&width=900&height=1100&time=${iso(f.t)}`
- : `${WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${LAYER}&styles=&format=image/png&transparent=true&crs=EPSG:3857&bbox=${MB.join(',')}&width=1100&height=1360&time=${iso(f.t)}${f.kind === 'nowcast' ? '&lauf=' + f.ref : ''}`; // lauf: nur gegen veraltete Hochrechnungen aus dem Browser-Cache
+const getMap = (layer, t, w, h) => `${WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${layer}&styles=&format=image/png&transparent=true&crs=EPSG:3857&bbox=${MB.join(',')}&width=${w}&height=${h}&time=${iso(t)}`;
+const modelUrl = (t, run, w = 900, h = 1100) => getMap(MODEL, t, w, h) + '&dim_reference_time=' + new Date(run).toISOString();
+const radarUrl = f => getMap(LAYER, f.t, 1100, 1360) + (f.kind === 'nowcast' ? '&lauf=' + f.ref : ''); // lauf: nur gegen veraltete Hochrechnungen aus dem Speicher
+
+/* Der DWD meldet einen neuen Modelllauf schon, während dessen Bilder erst nach und nach eintreffen; für die fehlenden
+   Stunden kommt dann eine XML-Fehlermeldung statt eines Bildes. Darum den neuesten Lauf suchen, der schon bis +48 Std. reicht. */
+let runInfo = null;
+async function modelRuns() {
+ if (runInfo && Date.now() - runInfo.at < 10 * M) return runInfo.runs;
+ const now = Date.now(), caps = await capsTimes('Icon-eu_reg00625_fd_sl_TOTPREC01H');
+ let runs = caps ? caps.runs.filter(r => r <= now).sort((a, b) => b - a) : [];
+ if (!runs.length) { const r = Math.floor(now / (6 * H)) * 6 * H; runs = [r, r - 6 * H, r - 12 * H]; }
+ runs = runs.slice(0, 4);
+ const end = Math.ceil((now + 48 * H) / H) * H;
+ const ok = await Promise.all(runs.map(r => fetchImage(modelUrl(end, r, 45, 55), 20000).then(() => true, () => false)));
+ const first = ok.indexOf(true);
+ if (first < 0) return runs;
+ runInfo = {at:Date.now(), runs:runs.slice(first)};
+ return runInfo.runs;
+}
+
+let radarInfo = null;
+async function radarRun(fresh) {
+ if (!fresh && radarInfo && Date.now() - radarInfo.at < 4 * M) return radarInfo;
+ const now = Date.now(), caps = await capsTimes('Niederschlagsradar');
+ const past = (caps && caps.times || []).filter(x => x <= now);
+ if (caps && caps.ref && caps.ref <= now) return radarInfo = {at:now, anchor:caps.ref};
+ if (past.length) return radarInfo = {at:now, anchor:past[past.length - 1]};
+ return {at:now, anchor:Math.floor((now - 10 * M) / 3e5) * 3e5}; // Rückfall: 5-Minuten-Raster selbst berechnen
+}
+function modelFrames(anchor, runs, hours) {
+ const out = [], end = Date.now() + hours * H;
+ for (let t = Math.ceil((anchor + 116 * M) / H) * H; t < end + H; t += H) out.push({t, kind:'model', ref:runs[0], runs});
+ return out;
+}
+async function radarPlan(fresh) {
+ const [{anchor}, runs] = await Promise.all([radarRun(fresh), rangeH > 2 ? modelRuns() : null]);
+ const step = rangeH > 2 ? 30 : 10, list = [];
+ for (let m = -30; m <= 0; m += step) list.push({t:anchor + m * M, kind:'radar', ref:anchor + m * M});
+ // Die Zeitliste reicht bis Lauf + 120 Min., abrufbar ist aber nur bis + 115 Min. (danach Fehlermeldung statt Bild)
+ for (let m = step; m < 115; m += step) list.push({t:anchor + m * M, kind:'nowcast', ref:anchor});
+ list.push({t:anchor + 115 * M, kind:'nowcast', ref:anchor});
+ if (runs) list.push(...modelFrames(anchor, runs, rangeH));
+ return {list, anchor, run:runs && runs[0]};
+}
+
 const KIND = {radar:'Radar', nowcast:'Radar-Prognose', model:'Modellprognose'};
-const opac = f => f.kind === 'model' ? 0.7 : 0.85;
-function label(f, loading) {
- const d = new Date(f.t);
+/* Geladene Bilder bleiben im Arbeitsspeicher, damit das Umschalten des Zeitraums sofort geht */
+const pool = new Map();
+const keyOf = f => f.kind + '|' + f.ref + '|' + f.t;
+const loaded = f => pool.get(keyOf(f));
+let failed = new Set(), busyLoading = false;
+const pending = f => busyLoading && !loaded(f) && !failed.has(keyOf(f));
+
+function label(f) {
+ const d = new Date(f.t), min = Math.round((f.t - Date.now()) / M), a = Math.abs(min);
+ const rel = a < 3 ? 'jetzt' : (min < 0 ? 'vor ' : 'in ') + (a < 120 ? a + ' Min.' : Math.round(a / 60) + ' Std.');
  $('ts').textContent = (dayKey(d) !== dayKey(new Date()) ? df.format(d) + ' ' : '') + tf.format(d) + ' Uhr';
- $('kind').textContent = KIND[f.kind] + (f.saved ? ' · gespeichert' : '') + (loading ? ' · lädt …' : '');
+ $('kind').textContent = KIND[f.kind] + ' · ' + (loaded(f) ? rel : pending(f) ? 'lädt …' : 'kein Bild');
  $('kind').className = 'kind k-' + f.kind;
  $('lgR').hidden = f.kind === 'model'; $('lgM').hidden = f.kind !== 'model';
 }
-let shown = null; // aktuell sichtbare Ebene (bleibt stehen, bis das nächste Bild geladen ist)
+const overlay = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', MBOUNDS, {opacity:0.8, zIndex:5, attribution:'Radar, ICON-EU © DWD'}).addTo(map);
 function show(i) {
  if (!frames.length) return;
- idx = (i + frames.length) % frames.length;
- const f = frames[idx];
- $('sl').value = idx;
- label(f, !f.layer);
- if (!f.layer) return; // noch nicht geladen: altes Bild bleibt sichtbar
- if (shown && shown !== f.layer) shown.setOpacity(0);
- f.layer.setOpacity(opac(f)); shown = f.layer;
+ idx = Math.max(0, Math.min(frames.length - 1, i));
+ const f = frames[idx], p = loaded(f), sl = $('sl');
+ sl.value = Math.round((f.t - frames[0].t) / M);
+ label(f);
+ sl.setAttribute('aria-valuetext', $('ts').textContent + ', ' + KIND[f.kind]);
+ if (p && overlay._url !== p.src) overlay.setUrl(p.src); // noch nicht geladen: altes Bild bleibt sichtbar
+}
+/* Neue Bilderliste übernehmen; der Regler läuft gleichmäßig über die Zeit, nicht über die Anzahl der Bilder */
+function setFrames(list, at) {
+ frames = list;
+ nowIdx = Math.max(0, frames.map(f => f.kind).lastIndexOf('radar'));
+ const a = frames[0].t, z = frames[frames.length - 1].t;
+ $('sl').max = Math.round((z - a) / M);
+ $('scNow').style.left = (z > a ? (frames[nowIdx].t - a) / (z - a) * 100 : 0) + '%';
+ $('scEnd').textContent = 'bis ' + (dayKey(new Date(z)) !== dayKey(new Date()) ? df.format(z) + ' ' : '') + tf.format(z) + ' Uhr';
+ show(at == null ? nowIdx : nearest(at));
+}
+const nearest = t => frames.reduce((b, f, i) => Math.abs(f.t - t) < Math.abs(frames[b].t - t) ? i : b, 0);
+
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick() {
+ clearTimeout(timer); timer = null;
+ if (!playing) return;
+ const wait = ms => { timer = setTimeout(tick, ms); };
+ if (frames.length < 2 || !loaded(frames[idx]) && pending(frames[idx])) return wait(200);
+ let j = (idx + 1) % frames.length;
+ for (let k = 0; k < frames.length && !loaded(frames[j]) && !pending(frames[j]); k++) j = (j + 1) % frames.length;
+ if (!loaded(frames[j])) return wait(200); // nächstes Bild lädt noch: kurz warten statt springen
+ show(j);
+ const n = frames[j + 1];
+ wait(n ? Math.max(130, Math.min(1200, (n.t - frames[j].t) / H * RANGES[rangeH])) : 1500); // am Ende kurz stehen bleiben
 }
 function play(on) {
- clearInterval(timer); timer = null;
- if (on && frames.length > 1) timer = setInterval(() => {
-  // nur geladene Bilder abspielen
-  for (let k = 1; k <= frames.length; k++) { const j = (idx + k) % frames.length; if (frames[j].layer) { show(j); return; } }
- }, 700);
- $('play').textContent = timer ? 'Pause' : 'Abspielen';
+ playing = on;
+ $('play').textContent = on ? 'Pause' : 'Abspielen';
+ clearTimeout(timer); timer = null;
+ if (on) timer = setTimeout(tick, 400);
 }
-// Radarbild laden und auf dem Gerät speichern (für die Anzeige ohne Internet); liefert eine lokale Bild-Adresse
-async function loadImg(url, tries = 2) {
- for (let k = 1; ; k++) {
-  try { return URL.createObjectURL(await fetchStored(url, 'wetter-radar', 45000)); }
-  catch (e) { if (k >= tries || navigator.onLine === false) throw e; await new Promise(r => setTimeout(r, 1500)); }
+
+async function loadFrame(f) {
+ const urls = f.kind === 'model' ? f.runs.slice(0, 3).map(r => modelUrl(f.t, r)) : [radarUrl(f)];
+ let err;
+ for (const url of urls) { // fehlt das Bild im neuesten Modelllauf, das des vorherigen Laufs nehmen
+  for (let k = 0; k < 2; k++) {
+   try { return {t:f.t, kind:f.kind, ref:f.ref, url, src:URL.createObjectURL(await fetchStored(url, 'wetter-radar', 45000, true))}; }
+   catch (e) { err = e; if (e.noImage || navigator.onLine === false) break; await new Promise(r => setTimeout(r, 1500)); }
+  }
  }
+ throw err;
 }
-const freeImg = l => { if (l._url && l._url.startsWith('blob:')) URL.revokeObjectURL(l._url); };
-function radarSource(saved) {
- $('rsrc').textContent = saved ? 'Offline · ' + stand(saved) : 'Deutscher Wetterdienst';
+function radarSource(saved, text) {
+ $('rsrc').textContent = saved ? 'Offline · ' + stand(saved) : text || 'Deutscher Wetterdienst';
  $('rsrc').className = saved ? 'stale' : '';
  offState.radar = saved || null; offBar();
 }
 // Zuletzt geladene Radarbilder aus dem Gerätespeicher zeigen
 async function showSavedRadar(my) {
  const s = store.get('wetter-stand-radar'), c = await openCache('wetter-radar');
- if (!s || !c || !(s.frames || []).length) { $('kind').textContent = 'Radar ohne Internet nicht verfügbar'; return false; }
  const list = [];
- for (const f of s.frames) {
-  const m = await c.match(f.url);
-  if (m) list.push({...f, saved:true, src:URL.createObjectURL(await m.blob())});
+ for (const f of (s && c && s.frames) || []) {
+  if (f.kind === 'model' ? rangeH === 2 || f.t > s.saved + (rangeH + 1) * H : false) continue;
+  if (!loaded(f)) {
+   const m = await c.match(f.url), b = m && await m.blob();
+   if (!b || !b.type.startsWith('image/')) continue;
+   pool.set(keyOf(f), {...f, src:URL.createObjectURL(b)});
+  }
+  list.push(f);
  }
- if (my !== gen) { list.forEach(f => URL.revokeObjectURL(f.src)); return true; }
- if (!list.length) { $('kind').textContent = 'Radar ohne Internet nicht verfügbar'; return false; }
- play(false);
- frames = list.map(f => ({...f, layer:L.imageOverlay(f.src, MBOUNDS, {opacity:0, zIndex:5, attribution:f.kind === 'model' ? 'ICON-EU © DWD' : 'Radar © DWD'}).addTo(map)}));
- nowIdx = Math.max(0, frames.map(f => f.kind).lastIndexOf('radar')); shown = null; purge();
- $('sl').max = frames.length - 1;
- show(nowIdx);
+ if (my !== gen) return true;
+ if (!list.length) { $('ts').textContent = '–'; $('kind').textContent = navigator.onLine === false ? 'Radar ohne Internet nicht verfügbar' : 'Radar konnte nicht geladen werden'; return false; }
+ setFrames(list);
  radarSource(s.saved);
- if (frames.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(true);
  return true;
 }
 let gen = 0;
-// Geladene Bilder dieses Durchlaufs als Stand für die Anzeige ohne Internet merken
+// Geladene Bilder als Stand für die Anzeige ohne Internet merken
 function saveRadar() {
- const keep = frames.filter(f => f.layer && !f.saved).map(({t, kind, ref, url}) => ({t, kind, ref, url}));
+ const keep = [...pool.values()].sort((a, b) => a.t - b.t).map(({t, kind, ref, url}) => ({t, kind, ref, url}));
  if (keep.length) store.set('wetter-stand-radar', {saved:Date.now(), frames:keep});
  return keep;
 }
-// alle Radarbilder von der Karte nehmen, die nicht zum aktuellen Durchlauf gehören
-const purge = () => { const rm = []; map.eachLayer(l => { if (l instanceof L.ImageOverlay && !frames.some(f => f.layer === l)) rm.push(l); }); rm.forEach(l => { map.removeLayer(l); freeImg(l); }); };
-async function initRadar(force) {
- // Neuer Vorschau-Zeitraum (force) bricht einen noch laufenden Ladevorgang ab, statt auf ihn zu warten
- if (radarBusy && !force) return;
+/* mode: 'range' = Zeitraum gewechselt, 'fresh' = neu verbunden, ohne = Start oder regelmäßige Aktualisierung */
+async function initRadar(mode) {
+ // Ein neuer Zeitraum bricht einen noch laufenden Ladevorgang ab, statt auf ihn zu warten
+ if (radarBusy && !mode) return;
  radarBusy = true;
  const my = ++gen;
  try {
-  if (navigator.onLine === false) { await showSavedRadar(my); return; }
-  const t = await radarTimes();
-  const wasPlaying = timer !== null || !frames.length;
-  play(false);
-  frames = t.list.map(f => ({...f, url:frameUrl(f), layer:null})); nowIdx = t.nowIdx; idx = nowIdx;
-  $('sl').max = frames.length - 1; $('sl').value = idx;
-  label(frames[idx], true);
-  // Reihenfolge: aktuelles Bild zuerst, dann Vorschau, dann Rückblick; höchstens 3 Anfragen gleichzeitig
-  const order = [nowIdx, ...frames.map((_, i) => i).filter(i => i > nowIdx), ...frames.map((_, i) => i).filter(i => i < nowIdx).reverse()];
-  let done = 0, first = true;
+  if (navigator.onLine === false) { busyLoading = false; await showSavedRadar(my); return; }
+  const plan = await radarPlan(mode !== 'range');
+  if (my !== gen) return;
+  lastRadar = Date.now(); failed = new Set(); busyLoading = true;
+  // Aktualisierung im Hintergrund: die alte Animation läuft weiter, bis die neuen Bilder da sind
+  const quiet = mode !== 'range' && frames.length > 0 && !offState.radar && frames.every(loaded);
+  if (!quiet) setFrames(plan.list);
+  const n0 = plan.list.findIndex(f => f.t === plan.anchor);
+  // Reihenfolge: aktuelles Bild, Vorschau, Rückblick; höchstens 6 Anfragen gleichzeitig
+  const order = [...plan.list.slice(n0), ...plan.list.slice(0, n0)].filter(f => !loaded(f));
+  const progress = () => { if (!quiet) radarSource(offState.radar, order.length || active ? `Lädt ${plan.list.filter(loaded).length} von ${plan.list.length} …` : ''); };
+  let active = 0;
   const worker = async () => {
    while (order.length && my === gen) {
-    const i = order.shift(), f = frames[i];
-    let src;
-    try { src = await loadImg(f.url); } catch (e) { console.warn(e.message, f.url); continue; }
-    if (my !== gen) { URL.revokeObjectURL(src); return; }
-    f.layer = L.imageOverlay(src, MBOUNDS, {opacity:0, zIndex:5, attribution:f.kind === 'model' ? 'ICON-EU © DWD' : 'Radar © DWD'}).addTo(map);
-    done++;
-    saveRadar(); // nach jedem Bild merken, falls die App vor dem Ende geschlossen wird
-    if (i === idx) {
-     if (first) { first = false; shown = null; purge(); radarSource(null); } // erstes passendes neues Bild da: jetzt erst die alten Ebenen entfernen
-     show(i);
-    }
-    if (done === 2 && wasPlaying && !timer && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(true);
+    // das gerade angezeigte Bild hat Vorrang (z. B. nach dem Ziehen am Regler)
+    const cur = quiet ? -1 : order.indexOf(frames[idx]);
+    const f = order.splice(Math.max(0, cur), 1)[0];
+    active++;
+    try {
+     const p = await loadFrame(f);
+     if (pool.has(keyOf(f))) URL.revokeObjectURL(p.src); else pool.set(keyOf(f), p);
+    } catch (e) { console.warn('Radarbild fehlt:', e.message); if (my === gen) failed.add(keyOf(f)); }
+    active--;
+    if (my !== gen) return;
+    if (loaded(f)) { offState.radar = null; saveRadar(); } // nach jedem Bild merken, falls die App vor dem Ende geschlossen wird
+    progress();
+    if (!quiet && f === frames[idx]) show(idx);
    }
   };
-  lastRadar = Date.now();
-  await Promise.all([worker(), worker(), worker()]);
+  progress();
+  await Promise.all(Array.from({length:6}, worker));
   if (my !== gen) return;
-  if (done) {
-   if (first) { shown = null; purge(); radarSource(null); }
-   // ältere gespeicherte Bilder löschen
-   const keep = saveRadar();
-   const c = await openCache('wetter-radar');
-   if (c && my === gen) { const urls = new Set(keep.map(f => f.url)); for (const r of await c.keys()) if (!urls.has(r.url)) await c.delete(r); }
-  } else if (!(await showSavedRadar(my)) && my === gen) $('kind').textContent = 'Radar konnte nicht geladen werden';
- } finally { if (my === gen) radarBusy = false; }
+  busyLoading = false;
+  const good = plan.list.filter(loaded);
+  if (!good.length) { if (!quiet) await showSavedRadar(my); return; }
+  // nicht lieferbare Zeitpunkte ganz weglassen, damit Regler und Animation nur echte Bilder enthalten
+  if (quiet || good.length < plan.list.length) setFrames(good, frames[idx] && frames[idx].t);
+  else show(idx);
+  radarSource(null, 'DWD · Radar von ' + tf.format(plan.anchor) + ' Uhr');
+  // veraltete Bilder aus Arbeits- und Gerätespeicher löschen
+  const run = plan.run || (runInfo && runInfo.runs[0]), used = new Set(good.map(keyOf));
+  for (const [k, p] of pool) {
+   if (used.has(k) || (p.kind === 'radar' ? p.t >= plan.anchor - 30 * M : p.kind === 'nowcast' ? p.ref === plan.anchor : p.ref === run && p.t > plan.anchor)) continue;
+   URL.revokeObjectURL(p.src); pool.delete(k);
+  }
+  const urls = new Set(saveRadar().map(f => f.url)), c = await openCache('wetter-radar');
+  if (c && my === gen) for (const r of await c.keys()) if (!urls.has(r.url)) await c.delete(r);
+ } finally { if (my === gen) { radarBusy = false; busyLoading = false; } }
+ if (my === gen && navigator.onLine !== false) preloadModel(my);
 }
-$('play').onclick = () => play(!timer);
+/* Danach die kleinen Modellbilder (ca. 25 KB) bis 2 Tage im Hintergrund holen, damit der Wechsel des Zeitraums sofort geht */
+async function preloadModel(my) {
+ try {
+  const {anchor} = await radarRun(false), runs = await modelRuns();
+  const rest = modelFrames(anchor, runs, 48).filter(f => !loaded(f));
+  const worker = async () => {
+   while (rest.length && my === gen) {
+    const f = rest.shift();
+    try {
+     const p = await loadFrame(f);
+     if (loaded(f)) URL.revokeObjectURL(p.src); else pool.set(keyOf(f), p);
+    } catch (e) { console.warn('Radarbild fehlt:', e.message); }
+   }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (my === gen) saveRadar();
+ } catch (e) { console.warn('Modellbilder nicht vorgeladen:', e); }
+}
+$('play').onclick = () => play(!playing);
 const markRange = () => document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === rangeH));
 markRange();
 $('range').addEventListener('click', e => {
  const b = e.target.closest('button[data-h]'); if (!b || +b.dataset.h === rangeH) return;
  rangeH = +b.dataset.h; markRange();
  try { localStorage.setItem('wetter-radar-vorschau', rangeH); } catch (err) {}
- $('ts').textContent = 'Lade Radar …';
- initRadar(true);
+ $('rsrc').textContent = 'Lädt …'; $('scEnd').textContent = 'lädt …'; // sofort sichtbar, auch wenn die Zeitliste noch fehlt
+ initRadar('range');
 });
-$('sl').oninput = e => { play(false); show(+e.target.value); };
+$('sl').oninput = e => { if (!frames.length) return; play(false); show(nearest(frames[0].t + e.target.value * M)); };
+$('sl').addEventListener('keydown', e => {
+ const d = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1}[e.key]; if (!d) return;
+ e.preventDefault(); play(false); show(idx + d);
+});
+play(playing);
 
 /* ---------- Ortssuche (Name oder PLZ) ---------- */
 let sTimer, results = [], sel = -1, sReq = 0;
@@ -680,11 +766,11 @@ const mapRO = new ResizeObserver(() => map.invalidateSize());
 mapRO.observe($('map'));
 
 loadCurrent(); loadForecast(); initRadar();
-setInterval(() => { if (!document.hidden) { loadCurrent(); initRadar(); } }, 10 * 6e4);
+setInterval(() => { if (!document.hidden) { loadCurrent(); loadForecast(); initRadar(); } }, 10 * 6e4);
 document.addEventListener('visibilitychange', () => {
  if (!document.hidden && Date.now() - lastRadar > 3 * 6e4) { loadCurrent(); loadForecast(); initRadar(); }
 });
-window.addEventListener('online', () => { offBar(); loadCurrent(); loadForecast(); initRadar(true); });
+window.addEventListener('online', () => { offBar(); loadCurrent(); loadForecast(); initRadar('fresh'); });
 window.addEventListener('offline', offBar);
 offBar();
 // In der Android-App liegt die Oberfläche schon im App-Paket, dort braucht es keinen Service Worker
